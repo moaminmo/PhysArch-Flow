@@ -1,0 +1,37 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Unpublished manuscript files & submission packages
+paper/
+
+# Scratch / pilot outputs (keep only verified v9 artifacts)
+outputs/*
+!outputs/modal_msd_v9/
+!outputs/modal_resplan_v9/
+!outputs/ablations_v9/
+!outputs/energyplus_msd_chicago_v9.json
+!outputs/energyplus_msd_sf_v9.json
+!outputs/energyplus_msd_tampa_v9.json
+!outputs/energyplus_resplan_chicago_v9.json
+!outputs/energyplus_resplan_sf_v9.json
+!outputs/energyplus_resplan_tampa_v9.json
+*.pt
+*.pth
+*.ckpt

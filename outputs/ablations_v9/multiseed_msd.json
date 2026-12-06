@@ -1,0 +1,232 @@
+{
+  "seeds": [
+    42,
+    123,
+    777
+  ],
+  "summary_mean_std": {
+    "Vanilla-FM": {
+      "cvr_pct": "99.91 +/- 0.13",
+      "eui_mean": "0.98 +/- 0.02",
+      "egress_connected_pct": "0.53 +/- 0.57",
+      "area_mae_m2": "2.32 +/- 0.02",
+      "uag_pct": "0.39 +/- 0.44"
+    },
+    "PhysArch-Flow (Ours)": {
+      "cvr_pct": "0.18 +/- 0.13",
+      "eui_mean": "0.69 +/- 0.01",
+      "egress_connected_pct": "100.00 +/- 0.00",
+      "area_mae_m2": "2.32 +/- 0.08",
+      "uag_pct": "5.68 +/- 0.51"
+    }
+  },
+  "raw": [
+    {
+      "seed": 42,
+      "results": [
+        {
+          "method": "Vanilla-FM",
+          "cvr_pct": 100.0,
+          "eui_mean": 1.0073,
+          "eui_std": 0.3552,
+          "discomfort_dh": 394.696,
+          "daylight_deficit": 0.0032,
+          "fiedler_lambda2": 0.0071,
+          "egress_connected_pct": 0.0,
+          "ortho_error": 0.3631,
+          "area_mae_m2": 2.356,
+          "uag_pct": 0.02,
+          "uag_p_value": 0.6576627492904663,
+          "latency_ms": 8.92,
+          "diversity_m": 4.663
+        },
+        {
+          "method": "PostHoc-Guided",
+          "cvr_pct": 76.8,
+          "eui_mean": 0.9833,
+          "eui_std": 0.3173,
+          "discomfort_dh": 372.622,
+          "daylight_deficit": 0.0108,
+          "fiedler_lambda2": 0.1142,
+          "egress_connected_pct": 50.4,
+          "ortho_error": 0.2058,
+          "area_mae_m2": 3.102,
+          "uag_pct": 2.72,
+          "uag_p_value": 0.16407187283039093,
+          "latency_ms": 28.63,
+          "diversity_m": 4.685
+        },
+        {
+          "method": "PhysArch-RawODE",
+          "cvr_pct": 77.33,
+          "eui_mean": 0.669,
+          "eui_std": 0.1978,
+          "discomfort_dh": 285.975,
+          "daylight_deficit": 0.0802,
+          "fiedler_lambda2": 0.371,
+          "egress_connected_pct": 80.27,
+          "ortho_error": 0.1949,
+          "area_mae_m2": 3.961,
+          "uag_pct": 5.42,
+          "uag_p_value": 0.014229485765099525,
+          "latency_ms": 8.14,
+          "diversity_m": 5.044
+        },
+        {
+          "method": "PhysArch-Flow (Ours)",
+          "cvr_pct": 0.27,
+          "eui_mean": 0.6968,
+          "eui_std": 0.2142,
+          "discomfort_dh": 290.664,
+          "daylight_deficit": 0.0949,
+          "fiedler_lambda2": 0.5073,
+          "egress_connected_pct": 100.0,
+          "ortho_error": 0.106,
+          "area_mae_m2": 2.309,
+          "uag_pct": 4.99,
+          "uag_p_value": 0.017004474997520447,
+          "latency_ms": 37.28,
+          "diversity_m": 4.994
+        }
+      ]
+    },
+    {
+      "seed": 123,
+      "results": [
+        {
+          "method": "Vanilla-FM",
+          "cvr_pct": 100.0,
+          "eui_mean": 0.9787,
+          "eui_std": 0.374,
+          "discomfort_dh": 381.637,
+          "daylight_deficit": 0.0047,
+          "fiedler_lambda2": 0.0085,
+          "egress_connected_pct": 0.27,
+          "ortho_error": 0.3529,
+          "area_mae_m2": 2.309,
+          "uag_pct": 0.13,
+          "uag_p_value": 0.6875542998313904,
+          "latency_ms": 7.87,
+          "diversity_m": 5.3
+        },
+        {
+          "method": "PostHoc-Guided",
+          "cvr_pct": 73.6,
+          "eui_mean": 0.9519,
+          "eui_std": 0.3235,
+          "discomfort_dh": 360.559,
+          "daylight_deficit": 0.0136,
+          "fiedler_lambda2": 0.1198,
+          "egress_connected_pct": 53.6,
+          "ortho_error": 0.2055,
+          "area_mae_m2": 3.043,
+          "uag_pct": 3.38,
+          "uag_p_value": 0.16137820482254028,
+          "latency_ms": 35.62,
+          "diversity_m": 5.298
+        },
+        {
+          "method": "PhysArch-RawODE",
+          "cvr_pct": 78.67,
+          "eui_mean": 0.669,
+          "eui_std": 0.2108,
+          "discomfort_dh": 285.589,
+          "daylight_deficit": 0.0764,
+          "fiedler_lambda2": 0.2876,
+          "egress_connected_pct": 70.13,
+          "ortho_error": 0.2179,
+          "area_mae_m2": 4.055,
+          "uag_pct": 6.25,
+          "uag_p_value": 0.017165735363960266,
+          "latency_ms": 6.79,
+          "diversity_m": 5.487
+        },
+        {
+          "method": "PhysArch-Flow (Ours)",
+          "cvr_pct": 0.27,
+          "eui_mean": 0.697,
+          "eui_std": 0.2271,
+          "discomfort_dh": 289.376,
+          "daylight_deficit": 0.0873,
+          "fiedler_lambda2": 0.4596,
+          "egress_connected_pct": 100.0,
+          "ortho_error": 0.1147,
+          "area_mae_m2": 2.417,
+          "uag_pct": 5.88,
+          "uag_p_value": 0.023138757795095444,
+          "latency_ms": 48.7,
+          "diversity_m": 5.444
+        }
+      ]
+    },
+    {
+      "seed": 777,
+      "results": [
+        {
+          "method": "Vanilla-FM",
+          "cvr_pct": 99.73,
+          "eui_mean": 0.965,
+          "eui_std": 0.3609,
+          "discomfort_dh": 377.006,
+          "daylight_deficit": 0.0064,
+          "fiedler_lambda2": 0.0086,
+          "egress_connected_pct": 1.33,
+          "ortho_error": 0.3584,
+          "area_mae_m2": 2.309,
+          "uag_pct": 1.01,
+          "uag_p_value": 0.47760042548179626,
+          "latency_ms": 9.04,
+          "diversity_m": 5.023
+        },
+        {
+          "method": "PostHoc-Guided",
+          "cvr_pct": 74.4,
+          "eui_mean": 0.9362,
+          "eui_std": 0.3078,
+          "discomfort_dh": 354.476,
+          "daylight_deficit": 0.0139,
+          "fiedler_lambda2": 0.1223,
+          "egress_connected_pct": 52.8,
+          "ortho_error": 0.2035,
+          "area_mae_m2": 2.988,
+          "uag_pct": 4.05,
+          "uag_p_value": 0.08614078164100647,
+          "latency_ms": 28.89,
+          "diversity_m": 5.034
+        },
+        {
+          "method": "PhysArch-RawODE",
+          "cvr_pct": 73.87,
+          "eui_mean": 0.646,
+          "eui_std": 0.1991,
+          "discomfort_dh": 275.944,
+          "daylight_deficit": 0.0892,
+          "fiedler_lambda2": 0.3793,
+          "egress_connected_pct": 76.8,
+          "ortho_error": 0.2106,
+          "area_mae_m2": 3.83,
+          "uag_pct": 6.51,
+          "uag_p_value": 0.01031520962715149,
+          "latency_ms": 8.25,
+          "diversity_m": 5.177
+        },
+        {
+          "method": "PhysArch-Flow (Ours)",
+          "cvr_pct": 0.0,
+          "eui_mean": 0.6716,
+          "eui_std": 0.2124,
+          "discomfort_dh": 279.688,
+          "daylight_deficit": 0.1034,
+          "fiedler_lambda2": 0.5075,
+          "egress_connected_pct": 100.0,
+          "ortho_error": 0.1149,
+          "area_mae_m2": 2.223,
+          "uag_pct": 6.18,
+          "uag_p_value": 0.013703936710953712,
+          "latency_ms": 38.6,
+          "diversity_m": 5.146
+        }
+      ]
+    }
+  ]
+}
