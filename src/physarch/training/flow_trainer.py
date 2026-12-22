@@ -16,13 +16,20 @@ from physarch.constraints.code_compliance import (
     evaluate_code_compliance,
     proximal_code_projection,
 )
-from physarch.models.config_optimizer import ConFIGStats, merge_gradients_config
+from physarch.models.config_optimizer import ConFIGStats, MergeMethod, merge_gradients_config
 from physarch.models.flow_transformer import CrossScaleFlowTransformer
 from physarch.physics.thermal_rc import evaluate_thermal_daylight_physics
 from physarch.topology.cell_complex import compute_polygon_geometry, compute_wall_incidence
 from physarch.urban.microclimate import UrbanBoundaryField, build_urban_boundary_field
 
-TrainMode = Literal["unconstrained", "weighted", "no_urban", "physarch_config"]
+TrainMode = Literal[
+    "unconstrained",
+    "weighted",
+    "pcgrad",
+    "std_config",
+    "no_urban",
+    "physarch_config",
+]
 
 
 @dataclass
@@ -266,7 +273,13 @@ class FlowTrainer:
         loss_code = code_rep.total_code_loss.mean()
 
         stats: ConFIGStats | None = None
-        if self.mode in ("physarch_config", "no_urban") and self.cfg.use_config_projection:
+        if self.mode in ("physarch_config", "no_urban", "pcgrad", "std_config") and self.cfg.use_config_projection:
+            method_map: dict[str, MergeMethod] = {
+                "pcgrad": "pcgrad",
+                "std_config": "std_config",
+                "physarch_config": "tangent_config",
+                "no_urban": "tangent_config",
+            }
             stats = merge_gradients_config(
                 self.model,
                 losses=[
@@ -275,6 +288,7 @@ class FlowTrainer:
                     ramp * self.cfg.code_weight * loss_code,
                 ],
                 weights=[1.0, 1.0, 1.0],
+                merge_method=method_map[self.mode],
             )
         else:
             total = loss_fm + ramp * (

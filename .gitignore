@@ -21,10 +21,12 @@ Thumbs.db
 # Unpublished manuscript files & submission packages
 paper/
 
-# Scratch / pilot outputs (keep only verified v9 artifacts)
+# Scratch / pilot outputs (keep only verified v9 and v10 artifacts)
 outputs/*
 !outputs/modal_msd_v9/
 !outputs/modal_resplan_v9/
+!outputs/modal_msd_v10/
+!outputs/modal_resplan_v10/
 !outputs/ablations_v9/
 !outputs/energyplus_msd_chicago_v9.json
 !outputs/energyplus_msd_sf_v9.json

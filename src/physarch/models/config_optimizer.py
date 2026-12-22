@@ -1,16 +1,19 @@
 """
-ConFIG (Conflict-Free Inverse Gradients) Multi-Objective Gradient Projection.
+Multi-Objective Gradient Conflict Resolution (PCGrad, Standard ConFIG, and
+Hierarchical Norm-Preserving Tangent-ConFIG).
 
-Resolves gradient conflicts between generative flow-matching fidelity, physical
-PDE consistency, and architectural code-compliance by computing the conflict-free
-update direction d* satisfying <d*, g_i> > 0 for all active loss gradients.
+Resolves opposing gradient directions across generative flow-matching fidelity,
+embedded building physics residuals, and architectural code compliance.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 import torch
+
+MergeMethod = Literal["tangent_config", "std_config", "pcgrad"]
 
 
 @dataclass
@@ -25,7 +28,10 @@ class ConFIGStats:
     all_aligned: bool = True
 
 
-def _flatten_grads(grads: list[torch.Tensor | None], params: list[torch.nn.Parameter]) -> torch.Tensor:
+def _flatten_grads(
+    grads: list[torch.Tensor | None],
+    params: list[torch.nn.Parameter],
+) -> torch.Tensor:
     parts = []
     for g, p in zip(grads, params):
         if g is None:
@@ -35,18 +41,84 @@ def _flatten_grads(grads: list[torch.Tensor | None], params: list[torch.nn.Param
     return torch.cat(parts)
 
 
+def _pcgrad_direction(g_active: list[torch.Tensor], eps: float) -> torch.Tensor:
+    """Project out opposing components per task against companion tasks (Yu et al., 2020)."""
+    proj_cols: list[torch.Tensor] = []
+    for idx_i, gi in enumerate(g_active):
+        gi_mod = gi.clone()
+        for idx_j, gj in enumerate(g_active):
+            if idx_i == idx_j:
+                continue
+            dot_ij = torch.dot(gi_mod, gj)
+            if dot_ij < 0.0:
+                gi_mod = gi_mod - (dot_ij / (gj.square().sum() + eps)) * gj
+        proj_cols.append(gi_mod)
+    return torch.stack(proj_cols, dim=0).sum(dim=0)
+
+
+def _std_config_direction(
+    g_active: list[torch.Tensor],
+    u_cols: list[torch.Tensor],
+    active_weights: list[float],
+    eps: float,
+) -> torch.Tensor:
+    """
+    Standard unit-normalized dual-Gram ConFIG direction (Liu et al., ICLR 2025).
+
+    Solves (U^T U + ridge * I) alpha = w over unit-normalized gradients U and
+    scales the resulting conflict-free direction by the sum of positive task projections.
+    """
+    u_mat = torch.stack(u_cols, dim=1)  # [D, N_active]
+    gram = u_mat.transpose(0, 1) @ u_mat
+    n_act = len(u_cols)
+    reg = 1e-4 * torch.eye(n_act, device=gram.device, dtype=gram.dtype)
+    rhs = torch.tensor(active_weights, device=gram.device, dtype=gram.dtype)
+    try:
+        alpha = torch.linalg.solve(gram + reg, rhs)
+    except RuntimeError:
+        alpha = torch.linalg.lstsq(gram + reg, rhs.unsqueeze(-1)).solution.squeeze(-1)
+
+    d_dir = u_mat @ alpha
+    d_unit = d_dir / (d_dir.norm() + eps)
+    proj_sum = sum(torch.dot(gi, d_unit).clamp(min=0.0) for gi in g_active)
+    return proj_sum * d_unit
+
+
+def _tangent_config_direction(g_active: list[torch.Tensor], eps: float) -> torch.Tensor:
+    """
+    Hierarchical Norm-Preserving Tangent-ConFIG.
+
+    Projects destructive opposing components in reverse constraint priority
+    (code -> physics -> flow) while preserving natural quadratic restoring magnitudes,
+    followed by dual half-space repair across obtuse multi-way cones.
+    """
+    proj_cols: list[torch.Tensor] = []
+    for idx_i, gi in enumerate(g_active):
+        gi_mod = gi.clone()
+        for idx_j in reversed(range(len(g_active))):
+            if idx_i == idx_j:
+                continue
+            gj = g_active[idx_j]
+            dot_ij = torch.dot(gi_mod, gj)
+            if dot_ij < 0.0:
+                gi_mod = gi_mod - (dot_ij / (gj.square().sum() + eps)) * gj
+        proj_cols.append(gi_mod)
+
+    merged = torch.stack(proj_cols, dim=0).sum(dim=0)
+    for gj in reversed(g_active):
+        dot_mj = torch.dot(merged, gj)
+        if dot_mj < 0.0:
+            merged = merged - (dot_mj / (gj.square().sum() + eps)) * gj
+    return merged
+
+
 def compute_config_direction(
     grad_vectors: list[torch.Tensor],
     weights: list[float] | None = None,
     eps: float = 1e-8,
+    merge_method: MergeMethod = "tangent_config",
 ) -> tuple[torch.Tensor, ConFIGStats]:
-    """
-    Compute the ConFIG conflict-free gradient direction across N flattened task gradients.
-
-    Given normalized gradients U = [g_hat_1, ..., g_hat_N], solving the regularized
-    dual Gram system (U^T U + ridge * I) alpha = w yields a direction d = U alpha
-    with strictly positive projection onto every active task gradient whenever feasible.
-    """
+    """Compute a conflict-resolved multi-task update direction and alignment diagnostics."""
     n_tasks = len(grad_vectors)
     if n_tasks == 0:
         raise ValueError("grad_vectors must be non-empty.")
@@ -57,7 +129,6 @@ def compute_config_direction(
     norms = [g.norm() for g in grad_vectors]
     active_idx = [i for i, n in enumerate(norms) if n.item() > 1e-10]
 
-    # Compute pairwise cosines for diagnostics (padding zeros if <3 tasks)
     def safe_cos(a: torch.Tensor, b: torch.Tensor) -> float:
         na, nb = a.norm(), b.norm()
         if na.item() < 1e-10 or nb.item() < 1e-10:
@@ -78,9 +149,7 @@ def compute_config_direction(
         d = weights[idx] * grad_vectors[idx]
         return d, ConFIGStats(c01, c02, c12, float(d.norm().item()), had_conflict)
 
-    if len(active_idx) == 2 and active_idx[0] == 0:
-        # Exact 2-task ConFIG update anchored at ||g0||:
-        # Guarantees <d, g0> > 0 and <d, g1> > 0 simultaneously while keeping step norm = ||g0||.
+    if merge_method == "tangent_config" and len(active_idx) == 2 and active_idx[0] == 0:
         g0, g1 = grad_vectors[0], grad_vectors[1]
         n0, n1 = norms[0], norms[1]
         u0, u1 = g0 / (n0 + eps), g1 / (n1 + eps)
@@ -94,7 +163,6 @@ def compute_config_direction(
             o1 = o1 / (o1.norm() + eps)
             d = weights[0] * o0 + weights[1] * o1
         d_unit = d / (d.norm() + eps)
-        # Exact ConFIG magnitude scaling (Liu et al.): sum of non-negative task projections onto d_unit
         proj_sum = torch.dot(g0, d_unit).clamp(min=0.0) + torch.dot(g1, d_unit).clamp(min=0.0)
         merged = proj_sum.clamp(min=0.5 * n0) * d_unit
         all_aligned = bool(
@@ -104,31 +172,14 @@ def compute_config_direction(
 
     u_cols = [grad_vectors[i] / (norms[i] + eps) for i in active_idx]
     g_active = [weights[i] * grad_vectors[i] for i in active_idx]
+    active_weights = [weights[i] for i in active_idx]
 
-    # Hierarchical Norm-Preserving Tangent-ConFIG:
-    # Avoids inverse-Gram singular scaling that shrinks small-norm tasks (e.g., FM or brief area).
-    # Each task retains its quadratic restoring magnitude while destructive negative inner products
-    # against companion tasks (starting from code compliance -> physics -> flow) are projected out.
-    proj_cols: list[torch.Tensor] = []
-    for idx_i, gi in enumerate(g_active):
-        gi_mod = gi.clone()
-        # Project conflicts in reverse priority so hard constraints shape the tangent manifold cleanly
-        for idx_j in reversed(range(len(g_active))):
-            if idx_i == idx_j:
-                continue
-            gj = g_active[idx_j]
-            dot_ij = torch.dot(gi_mod, gj)
-            if dot_ij < 0.0:
-                gi_mod = gi_mod - (dot_ij / (gj.square().sum() + eps)) * gj
-        proj_cols.append(gi_mod)
-
-    merged = torch.stack(proj_cols, dim=0).sum(dim=0)
-    # Safeguard: if multi-way obtuse cone still leaves any negative alignment with task k, add minimal
-    # dual-projection repair onto g_k so <merged, g_k> >= 0 holds strictly.
-    for gj in reversed(g_active):
-        dot_mj = torch.dot(merged, gj)
-        if dot_mj < 0.0:
-            merged = merged - (dot_mj / (gj.square().sum() + eps)) * gj
+    if merge_method == "pcgrad":
+        merged = _pcgrad_direction(g_active, eps)
+    elif merge_method == "std_config":
+        merged = _std_config_direction(g_active, u_cols, active_weights, eps)
+    else:
+        merged = _tangent_config_direction(g_active, eps)
 
     all_aligned = all(torch.dot(merged, u_col).item() >= -1e-5 for u_col in u_cols)
     return merged, ConFIGStats(c01, c02, c12, float(merged.norm().item()), had_conflict, all_aligned)
@@ -138,10 +189,11 @@ def merge_gradients_config(
     model: torch.nn.Module,
     losses: list[torch.Tensor],
     weights: list[float] | None = None,
+    merge_method: MergeMethod = "tangent_config",
 ) -> ConFIGStats:
     """
-    Compute task-wise gradients via autograd, merge them via ConFIG conflict-free
-    orthogonalization, and write the merged gradient directly into `param.grad`.
+    Compute task-wise gradients via autograd, merge them using the selected
+    conflict-resolution strategy, and write the result directly into `param.grad`.
     """
     params = [p for p in model.parameters() if p.requires_grad]
     task_grads: list[torch.Tensor] = []
@@ -151,7 +203,9 @@ def merge_gradients_config(
         grads = torch.autograd.grad(loss, params, retain_graph=retain, allow_unused=True)
         task_grads.append(_flatten_grads(list(grads), params))
 
-    merged, stats = compute_config_direction(task_grads, weights=weights)
+    merged, stats = compute_config_direction(
+        task_grads, weights=weights, merge_method=merge_method
+    )
 
     offset = 0
     for p in params:

@@ -28,7 +28,13 @@ def _cosine_alpha_bar(num_steps: int, device: torch.device, dtype: torch.dtype) 
 
 
 class DDPMBaselineTrainer:
-    """Standard epsilon-prediction DDPM trainer on the identical Flow Transformer backbone."""
+    """
+    Epsilon-prediction DDPM trainer on the Flow Transformer backbone.
+
+    Supports both standard HouseDiffusion-style denoising (`geo_aux_weight=0.0`)
+    and GSDiff-style geometry-enhanced structural diffusion (`geo_aux_weight > 0.0`)
+    with auxiliary overlap, orthogonality, and brief-area supervision on predicted clean layouts.
+    """
 
     def __init__(
         self,
@@ -37,12 +43,14 @@ class DDPMBaselineTrainer:
         device: torch.device,
         num_timesteps: int = 100,
         coord_scale: float = 8.0,
+        geo_aux_weight: float = 0.0,
     ) -> None:
         self.model = model.to(device)
         self.cfg = cfg
         self.device = device
         self.num_timesteps = num_timesteps
         self.coord_scale = coord_scale
+        self.geo_aux_weight = geo_aux_weight
         self.optimizer = torch.optim.AdamW(
             self.model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay
         )
@@ -88,6 +96,36 @@ class DDPMBaselineTrainer:
 
         active_elems = torch.clamp(mask_4d.sum() * float(m_pts * 2), min=1.0)
         loss = F.mse_loss(eps_pred, eps, reduction="sum") / active_elems
+
+        if self.geo_aux_weight > 0.0:
+            # Restrict structural geometry supervision to low-noise steps (alpha_bar >= 0.25)
+            # where x0_hat inversion is numerically stable, mirroring GSDiff segment alignment.
+            low_noise_mask = (ab.view(bsz) >= 0.25).to(x0.dtype)
+            if float(low_noise_mask.sum().item()) > 0.0:
+                x0_hat = (x_noisy - torch.sqrt(1.0 - ab) * eps_pred) / torch.sqrt(ab.clamp(min=0.25))
+                x0_hat = torch.clamp(x0_hat, min=-1.5, max=1.5)
+                verts_hat = x0_hat * self.coord_scale * mask_4d
+                geom = compute_polygon_geometry(verts_hat, room_mask=room_mask)
+                inc = compute_wall_incidence(verts_hat, geom, room_mask=room_mask)
+                code = evaluate_code_compliance(
+                    verts_hat,
+                    geom,
+                    inc,
+                    room_types,
+                    room_mask,
+                    self.cfg.code,
+                    envelope_extents=env_ext,
+                    target_areas=t_areas,
+                )
+                geo_loss = (
+                    1.0 * code.overlap_loss
+                    + 0.5 * code.area_width_loss
+                    + 0.8 * code.orthogonality_loss
+                    + 0.5 * code.containment_loss
+                )
+                snr_w = ab.view(bsz) * low_noise_mask
+                loss = loss + self.geo_aux_weight * (snr_w * geo_loss).sum() / low_noise_mask.sum().clamp(min=1.0)
+
         loss.backward()
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
         self.optimizer.step()

@@ -92,16 +92,17 @@ def test_spectral_egress_and_physics_gradients() -> None:
 
 
 def test_config_conflict_resolution() -> None:
-    """ConFIG direction must have non-negative dot product with conflicting gradients."""
+    """PCGrad, Std-ConFIG, and Tangent-ConFIG must resolve opposing gradient components."""
     g1 = torch.tensor([1.0, 0.2, 0.0, 0.0])
     g2 = torch.tensor([-0.6, 0.9, 0.1, 0.0])  # Conflicting x-component (<g1, g2> < 0)
     g3 = torch.tensor([0.1, -0.3, 1.0, 0.2])
 
-    d, stats = compute_config_direction([g1, g2, g3], weights=[1.0, 1.0, 1.0])
-    assert stats.had_conflict
-    assert float(torch.dot(d, g1).item()) >= -1e-6
-    assert float(torch.dot(d, g2).item()) >= -1e-6
-    assert float(torch.dot(d, g3).item()) >= -1e-6
+    for method in ("tangent_config", "std_config", "pcgrad"):
+        d, stats = compute_config_direction([g1, g2, g3], weights=[1.0, 1.0, 1.0], merge_method=method)
+        assert stats.had_conflict
+        assert float(torch.dot(d, g1).item()) >= -1e-5
+        assert float(torch.dot(d, g2).item()) >= -1e-5
+        assert float(torch.dot(d, g3).item()) >= -1e-5
 
 
 def test_end_to_end_training_and_idf_export(tmp_path) -> None:

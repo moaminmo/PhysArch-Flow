@@ -109,9 +109,19 @@ def run_benchmark(args: argparse.Namespace) -> None:
             {"guidance_lr": 0.08},
         ),
         (
+            "GSDiff-Guided",
+            "gsdiff",
+            {"guidance_lr": 0.08},
+        ),
+        (
             "Vanilla-FM",
             "unconstrained",
             {"posthoc_guidance_lr": 0.0, "use_urban_conditioning": True, "apply_projection": False},
+        ),
+        (
+            "Vanilla-FM+Proj",
+            "unconstrained",
+            {"posthoc_guidance_lr": 0.0, "use_urban_conditioning": True, "apply_projection": True},
         ),
         (
             "PostHoc-Guided",
@@ -126,6 +136,16 @@ def run_benchmark(args: argparse.Namespace) -> None:
         (
             "Weighted-PBFM",
             "weighted",
+            {"posthoc_guidance_lr": 0.0, "use_urban_conditioning": True, "apply_projection": True},
+        ),
+        (
+            "PCGrad-PBFM",
+            "pcgrad",
+            {"posthoc_guidance_lr": 0.0, "use_urban_conditioning": True, "apply_projection": True},
+        ),
+        (
+            "Std-ConFIG-PBFM",
+            "std_config",
             {"posthoc_guidance_lr": 0.0, "use_urban_conditioning": True, "apply_projection": True},
         ),
         (
@@ -165,16 +185,17 @@ def run_benchmark(args: argparse.Namespace) -> None:
                 model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
                 model.to(device)
                 print(f"\n[Load] Mode={mode} from {ckpt_path}")
-            elif mode == "ddpm":
-                print(f"\n[Train] Mode=ddpm | Device={device} | Epochs={cfg.max_epochs}")
-                ddpm_trainer = DDPMBaselineTrainer(model, cfg, device=device)
+            elif mode in ("ddpm", "gsdiff"):
+                geo_w = 0.05 if mode == "gsdiff" else 0.0
+                print(f"\n[Train] Mode={mode} | Device={device} | Epochs={cfg.max_epochs}")
+                ddpm_trainer = DDPMBaselineTrainer(model, cfg, device=device, geo_aux_weight=geo_w)
                 for epoch in range(1, cfg.max_epochs + 1):
                     ep_losses = [ddpm_trainer.train_step(b) for b in train_loader]
                     ddpm_trainer.scheduler.step()
                     if epoch == 1 or epoch % max(1, cfg.max_epochs // 5) == 0:
                         print(
                             f"  Epoch {epoch:03d}/{cfg.max_epochs:03d} | "
-                            f"DDPM_MSE={sum(ep_losses)/len(ep_losses):.4f}"
+                            f"{mode.upper()}_Loss={sum(ep_losses)/len(ep_losses):.4f}"
                         )
                 torch.save(model.state_dict(), ckpt_path)
             else:
@@ -221,7 +242,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
             _model: CrossScaleFlowTransformer = model,
             _kw: dict[str, object] = sample_kw,
         ) -> torch.Tensor:
-            if _mode == "ddpm":
+            if _mode in ("ddpm", "gsdiff"):
                 return sample_ddpm_guided(
                     _model,
                     val_batch["room_types"],
@@ -277,7 +298,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
         all_reports.append(rep_dict)
         print(f"[Eval] {json.dumps(rep_dict)}")
 
-        if not label.endswith("RawODE"):
+        if not label.endswith("RawODE") and label not in ("PCGrad-PBFM", "PostHoc-Guided"):
             panel_verts.append(gen[0].detach().cpu().numpy())
             panel_types.append(val_batch["room_types"][0].cpu().numpy())
             panel_masks.append(val_batch["room_mask"][0].cpu().numpy())

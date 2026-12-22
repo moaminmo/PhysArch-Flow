@@ -1,0 +1,82 @@
+[
+  {
+    "method": "DDPM-Guided",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 99.78,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 44.7,
+    "mean_shared_interior_1cells": 2.35,
+    "mean_exterior_facade_1cells": 46.24
+  },
+  {
+    "method": "GSDiff-Guided",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 99.91,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 44.8,
+    "mean_shared_interior_1cells": 2.25,
+    "mean_exterior_facade_1cells": 45.36
+  },
+  {
+    "method": "Vanilla-FM",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 99.07,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 44.8,
+    "mean_shared_interior_1cells": 0.93,
+    "mean_exterior_facade_1cells": 47.48
+  },
+  {
+    "method": "Vanilla-FM+Proj",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 98.67,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 43.8,
+    "mean_shared_interior_1cells": 4.59,
+    "mean_exterior_facade_1cells": 43.84
+  },
+  {
+    "method": "Weighted-PBFM",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 99.2,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 42.9,
+    "mean_shared_interior_1cells": 8.64,
+    "mean_exterior_facade_1cells": 40.0
+  },
+  {
+    "method": "PCGrad-PBFM",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 99.29,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 42.0,
+    "mean_shared_interior_1cells": 9.26,
+    "mean_exterior_facade_1cells": 38.71
+  },
+  {
+    "method": "Std-ConFIG-PBFM",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 94.6,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 42.4,
+    "mean_shared_interior_1cells": 8.56,
+    "mean_exterior_facade_1cells": 39.82
+  },
+  {
+    "method": "PhysArch-Flow (Ours)",
+    "n_complexes": 400,
+    "valid_raw_polygons_pct": 98.85,
+    "chain_complex_b1b2_zero_pct": 100.0,
+    "idf_export_success_pct": 100.0,
+    "mean_snapped_vertices": 42.1,
+    "mean_shared_interior_1cells": 9.8,
+    "mean_exterior_facade_1cells": 38.17
+  }
+]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -29,17 +30,28 @@ def plot_floorplan_panel(
     output_path: str | Path,
     site_half_extent_m: float = 12.0,
 ) -> Path:
-    """Save a multi-panel architectural layout comparison figure (PDF/PNG)."""
+    """Save a multi-panel architectural layout comparison figure (2-row grid for >=6 panels)."""
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     n = len(samples_verts)
-    fig, axes = plt.subplots(1, n, figsize=(4.2 * n, 4.2), dpi=200)
-    if n == 1:
-        axes = [axes]
+    if n <= 4:
+        nrows, ncols = 1, n
+    else:
+        nrows = 2
+        ncols = math.ceil(n / 2)
 
-    for ax, verts, rtypes, rmask, title in zip(
-        axes, samples_verts, samples_types, samples_mask, titles
-    ):
+    fig, axes_arr = plt.subplots(nrows, ncols, figsize=(3.9 * ncols, 3.9 * nrows), dpi=300)
+    axes_flat = list(np.atleast_1d(axes_arr).ravel())
+
+    for idx, ax in enumerate(axes_flat):
+        if idx >= n:
+            ax.axis("off")
+            continue
+        verts = samples_verts[idx]
+        rtypes = samples_types[idx]
+        rmask = samples_mask[idx]
+        title = titles[idx]
+
         for k in range(len(rmask)):
             if not rmask[k]:
                 continue
@@ -50,8 +62,8 @@ def plot_floorplan_panel(
                 poly_pts,
                 closed=True,
                 facecolor=color,
-                edgecolor="#262626",
-                linewidth=1.2,
+                edgecolor="#1E293B",
+                linewidth=1.15,
                 alpha=0.92,
             )
             ax.add_patch(patch)
@@ -62,19 +74,19 @@ def plot_floorplan_panel(
                 RoomType(rt).name[:3],
                 ha="center",
                 va="center",
-                fontsize=7.5,
+                fontsize=7.6,
                 fontweight="bold",
-                color="#1F1F1F",
+                color="#0F172A",
             )
         ax.set_xlim(-site_half_extent_m, site_half_extent_m)
         ax.set_ylim(-site_half_extent_m, site_half_extent_m)
         ax.set_aspect("equal")
-        ax.set_title(title, fontsize=10, pad=8)
-        ax.set_xlabel("x [m]", fontsize=8)
-        ax.set_ylabel("y [m]", fontsize=8)
+        ax.set_title(title, fontsize=9.6, pad=7)
+        ax.set_xlabel("x [m]", fontsize=8.2)
+        ax.set_ylabel("y [m]", fontsize=8.2)
         ax.grid(True, linestyle=":", linewidth=0.5, alpha=0.5)
 
-    plt.tight_layout()
+    fig.tight_layout(pad=1.2)
     fig.savefig(out, bbox_inches="tight")
     plt.close(fig)
     return out
@@ -84,58 +96,84 @@ def plot_method_comparison(
     reports: list[dict[str, float | str]],
     output_path: str | Path,
 ) -> Path:
-    """Plot Pareto comparison of EUI vs. Constraint Violation Rate across baselines."""
+    """Plot Pareto comparison of EUI vs. Constraint Violation Rate and Fiedler connectivity."""
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.0), dpi=200)
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.6), dpi=300)
     methods = [str(r["method"]) for r in reports]
     cvrs = [float(r["cvr_pct"]) for r in reports]
     euis = [float(r["eui_mean"]) for r in reports]
     fiedlers = [float(r["fiedler_lambda2"]) for r in reports]
 
-    axes[0].scatter(cvrs, euis, s=105, c="#1D4ED8", edgecolors="#0F172A", zorder=3)
-    axes[0].set_xlim(-6, 108)
-    y_span = max(max(euis) - min(euis), 0.1)
-    axes[0].set_ylim(min(euis) - 0.14 * y_span, max(euis) + 0.14 * y_span)
-    dy_cycle = [9, -12, 16, -20, 4, -8, 13, -15]
-    for idx, (m, x, y) in enumerate(zip(methods, cvrs, euis)):
-        dx = -8 if x > 75.0 else 8
-        ha = "right" if x > 75.0 else "left"
-        dy = dy_cycle[idx % len(dy_cycle)]
-        # Stagger nearby low-CVR or high-CVR points clearly
-        if m == "PhysArch-Flow (Ours)":
-            dy = -12
-            dx = 10
-        elif m == "Weighted-PBFM":
-            dy = 12
-            dx = 10
-        elif m == "No-Urban-Ablation":
-            dy = 10
-            dx = 8
+    # Left panel: Pareto front with curated non-overlapping callout offsets
+    custom_offsets: dict[str, tuple[float, float, str]] = {
+        "PhysArch-Flow (Ours)": (16, -18, "left"),
+        "PCGrad-PBFM": (18, -2, "left"),
+        "Weighted-PBFM": (18, 14, "left"),
+        "Std-ConFIG-PBFM": (18, -8, "left"),
+        "No-Urban-Ablation": (14, 14, "left"),
+        "Vanilla-FM+Proj": (10, 12, "left"),
+        "Weighted-RawODE": (10, -14, "left"),
+        "PostHoc-Guided": (-12, 14, "right"),
+        "PhysArch-RawODE": (10, -6, "left"),
+        "DDPM-Guided": (-16, -18, "right"),
+        "GSDiff-Guided": (-14, 14, "right"),
+        "Vanilla-FM": (-14, 4, "right"),
+    }
+
+    for m, x, y in zip(methods, cvrs, euis):
+        is_ours = m == "PhysArch-Flow (Ours)"
+        marker = "*" if is_ours else "o"
+        size = 220 if is_ours else 82
+        color = "#059669" if is_ours else ("#1D4ED8" if x <= 5.0 else "#64748B")
+        axes[0].scatter(
+            x,
+            y,
+            s=size,
+            c=color,
+            marker=marker,
+            edgecolors="#0F172A",
+            linewidths=0.9,
+            zorder=4 if is_ours else 3,
+        )
+        dx, dy, ha = custom_offsets.get(m, (8, 8, "left"))
         axes[0].annotate(
             m,
             (x, y),
             textcoords="offset points",
             xytext=(dx, dy),
             ha=ha,
-            fontsize=7.6,
-            arrowprops={"arrowstyle": "-", "color": "#64748B", "lw": 0.6},
+            fontsize=7.3,
+            fontweight="bold" if is_ours else "normal",
+            color="#064E3B" if is_ours else "#1E293B",
+            arrowprops={"arrowstyle": "-", "color": "#94A3B8", "lw": 0.65},
         )
-    axes[0].set_xlabel("Constraint Violation Rate (CVR %)", fontsize=9)
-    axes[0].set_ylabel("Daily Thermal EUI [kWh/(m^2*day)]", fontsize=9)
-    axes[0].set_title("Physics vs. Code-Compliance Pareto Front", fontsize=10)
+
+    axes[0].set_xlim(-6, 108)
+    y_span = max(max(euis) - min(euis), 0.1)
+    axes[0].set_ylim(min(euis) - 0.16 * y_span, max(euis) + 0.16 * y_span)
+    axes[0].set_xlabel("Constraint Violation Rate (CVR %)", fontsize=9.2)
+    axes[0].set_ylabel(r"Daily Thermal EUI [kWh/(m$^2\cdot$day)]", fontsize=9.2)
+    axes[0].set_title("(a) Physics vs. Code-Compliance Pareto Front", fontsize=10.2, fontweight="bold")
     axes[0].grid(True, linestyle="--", alpha=0.4)
 
+    # Right panel: Fiedler algebraic connectivity vs compliance threshold
     x_idx = np.arange(len(methods))
-    axes[1].bar(x_idx, fiedlers, color="#059669", edgecolor="#064E3B", width=0.55)
+    bar_colors = [
+        "#059669" if m == "PhysArch-Flow (Ours)" else ("#1D4ED8" if cv <= 5.0 else "#94A3B8")
+        for m, cv in zip(methods, cvrs)
+    ]
+    axes[1].bar(x_idx, fiedlers, color=bar_colors, edgecolor="#0F172A", linewidth=0.7, width=0.6)
+    axes[1].axhline(0.04, color="#DC2626", linestyle="--", linewidth=1.2, label=r"Compliant threshold ($\lambda_2 = 0.04$)")
     axes[1].set_xticks(x_idx)
-    axes[1].set_xticklabels(methods, rotation=20, ha="right", fontsize=8)
-    axes[1].set_ylabel("Mean Fiedler Value (lambda_2)", fontsize=9)
-    axes[1].set_title("Topological Fire-Egress Connectivity", fontsize=10)
+    axes[1].set_xticklabels(methods, rotation=28, ha="right", fontsize=7.6)
+    axes[1].set_ylabel(r"Mean Fiedler Connectivity ($\lambda_2$)", fontsize=9.2)
+    axes[1].set_title("(b) Topological Fire-Egress Connectivity", fontsize=10.2, fontweight="bold")
     axes[1].grid(True, axis="y", linestyle="--", alpha=0.4)
+    axes[1].legend(fontsize=8.0, loc="upper left", frameon=True)
 
-    plt.tight_layout()
+    fig.tight_layout(pad=1.2)
     fig.savefig(out, bbox_inches="tight")
     plt.close(fig)
     return out
