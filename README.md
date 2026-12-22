@@ -5,7 +5,7 @@
 [![PyTorch 2.5+](https://img.shields.io/badge/pytorch-2.5%2B-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Official reference implementation and benchmark artifacts for **PhysArch-Flow** (*Cross-Scale Urban Microclimate and Code-Constrained Vector Flow Matching for Energy-Aware Architectural Synthesis*).
+Official reference implementation and benchmark artifacts for **PhysArch-Flow** (*Cross-Scale Urban Microclimate and Code-Constrained Vector Flow Matching for Energy-Aware Architectural Synthesis*), currently **under peer review at *Automation in Construction***.
 
 PhysArch-Flow generates multi-room residential floorplans directly as continuous 2-cell polygonal complexes conditioned on an architectural brief and a 36-sector urban street-canyon field. During unrolled Rectified Flow training, the model evaluates building thermodynamics, EN 17037 daylighting, geometric buildability, and spectral fire-egress connectivity on terminal ODE predictions, merging task gradients via Hierarchical Norm-Preserving Tangent-ConFIG and finishing inference with a 25-step physics-coupled proximal projection prior to EnergyPlus 24.1.0 IDF serialization.
 
@@ -183,7 +183,7 @@ Public benchmark floorplans are loaded via HuggingFace `datasets`:
   author  = {Moradi, Mohammad Amin and Moradi, Zahra and Niazkar, Navid},
   journal = {Automation in Construction},
   year    = {2026},
-  note    = {Submitted for publication}
+  note    = {Under review at Automation in Construction}
 }
 ```
 
