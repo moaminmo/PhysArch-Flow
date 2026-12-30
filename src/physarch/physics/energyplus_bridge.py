@@ -14,7 +14,11 @@ from pathlib import Path
 import numpy as np
 
 from physarch.config import ThermalPhysicsConfig, UrbanContextConfig
-from physarch.topology.cell_complex import RoomType, extract_discrete_cell_complex
+from physarch.topology.cell_complex import (
+    INTERNAL_GAIN_MULTIPLIER,
+    RoomType,
+    extract_discrete_cell_complex,
+)
 
 
 def export_complex_to_idf(
@@ -25,10 +29,20 @@ def export_complex_to_idf(
     phys_cfg: ThermalPhysicsConfig | None = None,
     urban_cfg: UrbanContextConfig | None = None,
     canyon_radius_m: float = 25.0,
+    *,
+    run_period: tuple[int, int, int, int] = (7, 1, 7, 7),
+    site_location: tuple[str, float, float, float, float] | None = None,
+    include_internal_gains: bool = False,
+    output_freq: str = "RunPeriod",
+    run_name: str = "SimPeriod",
 ) -> Path:
     """
     Serialize a floorplan's polygonal zones and surrounding urban canyon blocks
-    into an EnergyPlus IDF file for ground-truth thermal simulation.
+    into an EnergyPlus 24.1 IDF file for ground-truth thermal simulation.
+
+    Optional keyword arguments enable full-year TMY3 simulation with matched
+    site metadata, infiltration, and room-type internal heat gains while
+    preserving backwards compatibility with legacy summer-week defaults.
     """
     phys_cfg = phys_cfg or ThermalPhysicsConfig()
     urban_cfg = urban_cfg or UrbanContextConfig()
@@ -38,6 +52,14 @@ def export_complex_to_idf(
     cc = extract_discrete_cell_complex(polygons)
     h = phys_cfg.ceiling_height_m
     wwr = phys_cfg.default_wwr
+
+    m_start, d_start, m_end, d_end = run_period
+    if site_location is None:
+        loc_line = f"Site:Location,UrbanSite,{urban_cfg.latitude_deg:.4f},8.55,1.0,400.0;"
+    else:
+        loc_name, s_lat, s_lon, s_tz, s_elev = site_location
+        loc_safe = "".join(ch if ch.isalnum() or ch in ("_", "-") else "_" for ch in loc_name)[:40]
+        loc_line = f"Site:Location,{loc_safe},{s_lat:.4f},{s_lon:.4f},{s_tz:.2f},{s_elev:.1f};"
 
     # Map edge -> list of (face_idx, u, v)
     edge_faces: dict[int, list[tuple[int, int, int]]] = {}
@@ -53,11 +75,9 @@ def export_complex_to_idf(
         "Version,24.1;",
         "Timestep,4;",
         "SimulationControl,No,No,No,No,Yes;",
-        "RunPeriod,SummerWeek,7,1,,7,7,,Tuesday,Yes,Yes,No,Yes,Yes;",
+        f"RunPeriod,{run_name},{m_start},{d_start},,{m_end},{d_end},,Tuesday,Yes,Yes,No,Yes,Yes;",
         "Building,PhysArch_Generated,0.0,Urban,0.04,0.4,FullExterior,25,6;",
-        (
-            f"Site:Location,UrbanSite,{urban_cfg.latitude_deg:.4f},8.55,1.0,400.0;"
-        ),
+        loc_line,
         "GlobalGeometryRules,UpperLeftCorner,CounterClockWise,World;",
         # Simplified single-layer effective constructions matching ThermalPhysicsConfig
         "Material:NoMass,ExtWallMat,Rough,3.40,0.9,0.7,0.7;",
@@ -74,15 +94,17 @@ def export_complex_to_idf(
         f"Schedule:Compact,CoolSched,TempLimits,Through: 12/31,For: AllDays,Until: 24:00,{phys_cfg.hvac_setpoint_cool_c:.1f};",
         "Schedule:Compact,DualModeSched,AnyNumber,Through: 12/31,For: AllDays,Until: 24:00,4;",
         "Schedule:Compact,AlwaysOn,AnyNumber,Through: 12/31,For: AllDays,Until: 24:00,1;",
-        "Output:Variable,*,Zone Ideal Loads Supply Air Total Cooling Energy,RunPeriod;",
-        "Output:Variable,*,Zone Ideal Loads Supply Air Total Heating Energy,RunPeriod;",
+        f"Output:Variable,*,Zone Ideal Loads Supply Air Total Cooling Energy,{output_freq};",
+        f"Output:Variable,*,Zone Ideal Loads Supply Air Total Heating Energy,{output_freq};",
         "Output:Table:SummaryReports,AllSummary;",
         "OutputControl:Table:Style,Comma;",
     ]
 
     for z_idx, poly in enumerate(polygons):
         pts = np.asarray(poly, dtype=np.float64)
-        rtype = RoomType(room_types[z_idx]).name if z_idx < len(room_types) else "ROOM"
+        rtype_idx = int(room_types[z_idx]) if z_idx < len(room_types) else 0
+        rtype_clamped = max(0, min(rtype_idx, len(INTERNAL_GAIN_MULTIPLIER) - 1))
+        rtype = RoomType(rtype_clamped).name if z_idx < len(room_types) else "ROOM"
         z_name = f"Zone_{z_idx}_{rtype}"
         lines.append(f"Zone,{z_name},0,0,0,0,1,1,{h:.2f};")
 
@@ -113,6 +135,16 @@ def export_complex_to_idf(
         lines.append(
             f"ZoneHVAC:EquipmentConnections,{z_name},{z_name}_EqList,{z_name}_InletNode,,{z_name}_AirNode,{z_name}_RetNode;"
         )
+        if include_internal_gains:
+            gain_w_m2 = phys_cfg.internal_gain_w_m2 * INTERNAL_GAIN_MULTIPLIER[rtype_clamped]
+            if gain_w_m2 > 1e-4:
+                lines.append(
+                    f"ElectricEquipment,{z_name}_IntGain,{z_name},AlwaysOn,Watts/Area,,{gain_w_m2:.3f},,0.0,0.5,0.0,InternalGains;"
+                )
+            if phys_cfg.infiltration_ach > 1e-4:
+                lines.append(
+                    f"ZoneInfiltration:DesignFlowRate,{z_name}_Infil,{z_name},AlwaysOn,AirChanges/Hour,,,,{phys_cfg.infiltration_ach:.3f},1.0,0.0,0.0,0.0;"
+                )
 
     # Walls and exterior glazing from 1-cells (skip ultra-short <0.15m edges)
     for e_idx, owners in edge_faces.items():

@@ -5,7 +5,7 @@
 [![PyTorch 2.5+](https://img.shields.io/badge/pytorch-2.5%2B-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Official reference implementation and benchmark artifacts for **PhysArch-Flow** (*Cross-Scale Urban Microclimate and Code-Constrained Vector Flow Matching for Energy-Aware Architectural Synthesis*), currently **under peer review at *Automation in Construction***.
+Official reference implementation and benchmark artifacts for **PhysArch-Flow** (*Cross-Scale Urban Microclimate and Code-Constrained Vector Flow Matching for Energy-Aware Architectural Synthesis*), prepared for submission to ***Building Simulation*** (Tsinghua University Press / Springer Nature).
 
 PhysArch-Flow generates multi-room residential floorplans directly as continuous 2-cell polygonal complexes conditioned on an architectural brief and a 36-sector urban street-canyon field. During unrolled Rectified Flow training, the model evaluates building thermodynamics, EN 17037 daylighting, geometric buildability, and spectral fire-egress connectivity on terminal ODE predictions, merging task gradients via Hierarchical Norm-Preserving Tangent-ConFIG and finishing inference with a 25-step physics-coupled proximal projection prior to EnergyPlus 24.1.0 IDF serialization.
 
@@ -147,21 +147,35 @@ All summary JSONs, sample EnergyPlus `.idf` exports, and comparison plots from t
 | ResPlan | Std-ConFIG-PBFM | 94.60 | 100.00 | 100.00 | 42.4 | 8.56 | 39.82 |
 | ResPlan | **PhysArch-Flow (Ours)** | 98.85 | **100.00** | **100.00** | 42.1 | **9.80** | 38.17 |
 
-### Independent EnergyPlus 24.1.0 Multi-Climate Verification (288 runs)
+### Full-Year (8,760 h) EnergyPlus 24.1.0 Verification — Eight Configurations (`outputs/energyplus_v11/`, 1,152 runs)
 
-| Dataset | ASHRAE Climate (TMY3) | Vanilla-FM EP EUI | PhysArch-Flow EP EUI | EUI Cut (%) ↑ | Pearson $r$ ($R^2$) | $p$-value |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| MSD | Marine Mild 3C (San Francisco, CA) | 0.5019 | 0.4370 | +12.95% | 0.7888 (0.6223) | $2.76 \times 10^{-11}$ |
-| MSD | Hot-Humid 2A (Tampa, FL) | 0.5423 | 0.4402 | +18.82% | 0.8086 (0.6538) | $3.64 \times 10^{-12}$ |
-| MSD | Continental 5A (Chicago, IL) | 0.5159 | 0.4380 | +15.09% | 0.8970 (0.8046) | $6.39 \times 10^{-18}$ |
-| ResPlan | Marine Mild 3C (San Francisco, CA) | 0.3318 | 0.2800 | +15.61% | 0.8700 (0.7568) | $1.00 \times 10^{-15}$ |
-| ResPlan | Hot-Humid 2A (Tampa, FL) | 0.3514 | 0.2781 | +20.85% | 0.8979 (0.8062) | $5.26 \times 10^{-18}$ |
-| ResPlan | Continental 5A (Chicago, IL) | 0.3482 | 0.2768 | +20.49% | 0.9320 (0.8687) | $6.60 \times 10^{-22}$ |
+All 1,152 leak-free annual TMY3 simulations (matched EPW `Site:Location`, 0.35 ACH infiltration, room-type internal heat gains, 36-sector urban shading blocks) converged (`24/24` per cell, zero Severe/Fatal errors). Values are annual total EUI (`kWh/(m²·yr)`):
 
-### Multi-Seed Stability & Paired Canyon Orientation Intervention (`outputs/ablations_v9/`)
+| Dataset | ASHRAE Climate (TMY3) | GT | V-FM | GSDiff | V-FM+P | No-Urb | W-PBFM | PCGrad | PhysArch-Flow (C/H) | $r / \rho$ (Comp-5) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| MSD | Marine Mild 3C (San Francisco) | 147.6 | 148.0 | 164.5 | 156.9 | 149.7 | **131.6** | 139.6 | 137.7 (79/58) | 0.778 / 0.835 |
+| MSD | Hot-Humid 2A (Tampa) | 199.5 | 198.8 | 215.9 | 205.5 | 198.2 | 179.8 | 182.1 | **179.0** (164/15) | 0.878 / 0.901 |
+| MSD | Continental 5A (Chicago) | 225.4 | 235.4 | 249.7 | 235.4 | 226.6 | 186.6 | **186.0** | 187.4 (70/117) | 0.909 / 0.932 |
+| ResPlan | Marine Mild 3C (San Francisco) | **92.3** | 104.1 | 113.0 | 110.7 | 102.3 | 96.4 | 93.6 | 96.6 (64/33) | 0.732 / 0.783 |
+| ResPlan | Hot-Humid 2A (Tampa) | 147.9 | 159.1 | 168.3 | 165.0 | 157.4 | 146.9 | **143.3** | 145.6 (137/8) | 0.834 / 0.843 |
+| ResPlan | Continental 5A (Chicago) | 147.6 | 166.4 | 173.3 | 164.6 | 158.2 | 141.4 | 143.8 | **134.8** (58/76) | 0.852 / 0.877 |
 
-- **3-Seed Stability (MSD, seeds `{42, 123, 777}`, 4-layer $d=192$):** CVR `0.18 ± 0.13%`, Egress `100.00 ± 0.00%`, EUI `0.69 ± 0.01 kWh/(m²·day)` (vs. `0.98 ± 0.02` Vanilla-FM), UAG `+5.68 ± 0.51%`.
+### Multi-Seed Stability & Paired Canyon Orientation Intervention (`outputs/stats_v11/`, `outputs/ablations_v9/`)
+
+- **3-Seed Stability on MSD (seeds `{42, 123, 777}`, 4-layer $d=192$, sample mean ± SD):**
+  - `Vanilla-FM`: CVR `99.91 ± 0.16%`, Egress `0.53 ± 0.70%`, EUI `0.98 ± 0.02`, Area MAE `2.32 ± 0.03 m²`, UAG `+0.39 ± 0.54%`
+  - `Weighted-PBFM`: CVR `0.36 ± 0.41%`, Egress `99.64 ± 0.41%`, EUI `0.75 ± 0.00`, Area MAE `1.75 ± 0.09 m²`, UAG `+4.76 ± 0.59%`
+  - `PCGrad-PBFM`: CVR `0.27 ± 0.27%`, Egress `99.91 ± 0.16%`, EUI `0.68 ± 0.01`, Area MAE `2.36 ± 0.11 m²`, UAG `+5.68 ± 0.92%`
+  - **`PhysArch-Flow`**: CVR **`0.18 ± 0.16%`**, Egress **`100.00 ± 0.00%`**, EUI `0.69 ± 0.01`, Area MAE `2.32 ± 0.10 m²`, UAG `+5.68 ± 0.62%`
 - **Paired East–West vs. North–South Canyon Intervention ($N = 512$ pairs per dataset):** Swapping synthesized layouts into the orthogonal street canyon degrades composite physics loss in **97.85%** of MSD pairs (`4.9184` vs. `5.8431`, +15.83% gain, $p < 10^{-16}$) and **83.20%** of ResPlan pairs (`4.4044` vs. `4.7160`, +6.61% gain, $p < 10^{-16}$).
+
+### Reproducing `v11` Annual EnergyPlus & Statistical Rigor Suites
+
+```bash
+modal run scripts/modal_energyplus_v11.py --mode all --num-eval 24
+modal run scripts/modal_stats_v11.py --task all
+python scripts/make_builsim_figures.py
+```
 
 ## Datasets
 
@@ -181,9 +195,9 @@ Public benchmark floorplans are loaded via HuggingFace `datasets`:
 @article{moradi2026physarchflow,
   title   = {PhysArch-Flow: Cross-Scale Urban Microclimate and Code-Constrained Vector Flow Matching for Energy-Aware Architectural Synthesis},
   author  = {Moradi, Mohammad Amin and Moradi, Zahra and Niazkar, Navid},
-  journal = {Automation in Construction},
+  journal = {Building Simulation},
   year    = {2026},
-  note    = {Under review at Automation in Construction}
+  note    = {Submitted for peer review}
 }
 ```
 
