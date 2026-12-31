@@ -1,6 +1,5 @@
 # PhysArch-Flow
 
-[![CI](https://github.com/moaminmo/PhysArch-Flow/actions/workflows/ci.yml/badge.svg)](https://github.com/moaminmo/PhysArch-Flow/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch 2.5+](https://img.shields.io/badge/pytorch-2.5%2B-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -24,9 +23,9 @@ PhysArch-Flow generates multi-room residential floorplans directly as continuous
 
 ## Installation
 
+From the extracted repository root:
+
 ```bash
-git clone https://github.com/moaminmo/PhysArch-Flow.git
-cd PhysArch-Flow
 python -m venv .venv
 ```
 
@@ -185,19 +184,17 @@ Public benchmark floorplans are loaded via HuggingFace `datasets`:
 
 ## Authors
 
-- **Mohammad Amin Moradi** — School of Architecture and Engineering, University College of Rouzbahan, Mazandaran, Iran
-- **Zahra Moradi** *(Corresponding Author, `zahra_moradi@modares.ac.ir`)* — Department of Geography and Urban Planning, Faculty of Humanities, Tarbiat Modares University, Tehran, Iran
-- **Navid Niazkar** — Department of Mathematics and Industrial Engineering, Polytechnique Montréal, Montreal, Quebec, Canada
+Withheld for double-blind peer review at *Building Simulation*.
 
 ## Citation
 
 ```bibtex
-@article{moradi2026physarchflow,
+@article{physarchflow2026,
   title   = {PhysArch-Flow: Cross-Scale Urban Microclimate and Code-Constrained Vector Flow Matching for Energy-Aware Architectural Synthesis},
-  author  = {Moradi, Mohammad Amin and Moradi, Zahra and Niazkar, Navid},
+  author  = {Anonymous Authors},
   journal = {Building Simulation},
   year    = {2026},
-  note    = {Submitted for peer review}
+  note    = {Under double-blind peer review}
 }
 ```
 

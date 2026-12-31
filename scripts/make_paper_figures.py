@@ -1,4 +1,4 @@
-"""Generate all publication-grade figures for the PhysArch-Flow Automation in Construction package."""
+"""Generate publication figures for PhysArch-Flow from archived v10 benchmark JSONs."""
 
 from __future__ import annotations
 
@@ -343,7 +343,7 @@ def make_sensitivity_figure(msd_sens: Path, res_sens: Path, out_path: Path) -> N
 def main() -> None:
     fig_dir = Path("paper/figures")
     fig_dir.mkdir(parents=True, exist_ok=True)
-    sub2_dir = Path("paper/submit2/Automation in Construction")
+    sub2_dir = Path("paper/figures_exported")
     sub2_dir.mkdir(parents=True, exist_ok=True)
 
     make_architecture_diagram(fig_dir / "fig1_architecture.png")

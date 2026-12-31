@@ -10,9 +10,7 @@ readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11,<3.13"
 authors = [
-    {name = "Mohammad Amin Moradi"},
-    {name = "Zahra Moradi", email = "zahra_moradi@modares.ac.ir"},
-    {name = "Navid Niazkar"},
+    {name = "Anonymous Authors"},
 ]
 keywords = [
     "architectural-layout-synthesis",
@@ -56,8 +54,7 @@ dev = [
 ]
 
 [project.urls]
-Repository = "https://github.com/moaminmo/PhysArch-Flow"
-Issues = "https://github.com/moaminmo/PhysArch-Flow/issues"
+Documentation = "README.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
